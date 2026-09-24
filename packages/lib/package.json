@@ -1,0 +1,58 @@
+{
+  "name": "@dy-kit/yuque-rich-text",
+  "version": "0.1.0",
+  "description": "📝 语雀 Lake 富文本编辑与预览接入库，支持原生 JavaScript、菜单和工具栏定制及资源自托管。",
+  "homepage": "https://github.com/Xdy1579883916/yuque-rich-text#readme",
+  "bugs": {
+    "url": "https://github.com/Xdy1579883916/yuque-rich-text/issues"
+  },
+  "license": "MIT",
+  "author": "Xdy1579883916",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Xdy1579883916/yuque-rich-text.git"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "build": "tsc --noEmit && vp pack",
+    "test": "vp test",
+    "typecheck": "tsc --noEmit",
+    "prepack": "pnpm build"
+  },
+  "dependencies": {
+    "dompurify": "^3.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "jsdom": "^26.0.0",
+    "typescript": "^5.7.0",
+    "vite-plus": "1.0.0-rc.0"
+  },
+  "engines": {
+    "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
+  }
+}

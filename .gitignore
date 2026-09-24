@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+*.tgz
+
+# 本地编辑器与系统文件
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# 本地环境与运行日志
+.env
+.env.*
+!.env.example
+*.log

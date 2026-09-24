@@ -1,0 +1,26 @@
+{
+  "name": "@yuque-rich-text/playground",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev --host 127.0.0.1",
+    "build": "vue-tsc --noEmit && vp build",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@dnd-kit/vue": "^0.5.0",
+    "vue": "^3.5.43",
+    "@dy-kit/yuque-rich-text": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@vitejs/plugin-vue": "^6.0.9",
+    "typescript": "^5.7.0",
+    "vite-plus": "1.0.0-rc.0",
+    "vue-tsc": "^3.3.11"
+  },
+  "engines": {
+    "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
+  }
+}

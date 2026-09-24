@@ -1,0 +1,27 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import YuqueEditor from './YuqueEditor.vue'
+import { toImageFile } from '@dy-kit/yuque-rich-text'
+
+const html = ref('<p>初始内容</p>')
+const config = {
+  upload: {
+    async uploadImage({ data }: { data: File | string }) {
+      const file = toImageFile(data)
+      const body = new FormData()
+      body.append('file', file)
+      const response = await fetch('/api/uploads', { method: 'POST', body })
+      if (!response.ok) throw new Error('上传失败')
+      return response.json() // { url, size, filename }
+    },
+  },
+}
+
+function save() {
+  // 将 html.value 提交给应用的保存接口
+}
+</script>
+
+<template>
+  <YuqueEditor v-model="html" :config="config" @save="save" />
+</template>

@@ -1,0 +1,22 @@
+{
+  "name": "yuque-rich-text-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.14.0",
+  "scripts": {
+    "dev": "vp -C apps/playground dev --host 127.0.0.1",
+    "build": "vp -C packages/lib pack && vp -C apps/playground build",
+    "test": "vp -C packages/lib test",
+    "typecheck": "pnpm --filter @dy-kit/yuque-rich-text typecheck && pnpm --filter @yuque-rich-text/playground typecheck",
+    "tarball": "pnpm --filter @dy-kit/yuque-rich-text pack"
+  },
+  "devDependencies": {
+    "oxfmt": "0.70.0",
+    "oxlint": "1.85.0",
+    "vite": "npm:@voidzero-dev/vite-plus-core@1.0.0-rc.0",
+    "vite-plus": "1.0.0-rc.0"
+  },
+  "engines": {
+    "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
+  }
+}
