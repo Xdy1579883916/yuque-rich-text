@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { createScrollSync, sanitizeRichTextHtml, toImageFile } from '@dy-kit/yuque-rich-text'
-import type { LakeEditorInstance, YuqueRichTextConfig } from '@dy-kit/yuque-rich-text'
+import type { ContentType, LakeEditorInstance, YuqueRichTextConfig } from '@dy-kit/yuque-rich-text'
 import YuqueEditor from '../components/YuqueEditor.vue'
 import { sampleHtml } from '../sample'
 
@@ -176,7 +176,7 @@ defineExpose({
   appendContent: (value: string, breakLine = false) => editorRef.value?.appendContent(value, breakLine),
   wordCount: () => editorRef.value?.wordCount() ?? 0,
   isEmpty: () => editorRef.value?.isEmpty() ?? true,
-  getContent: (type: 'lake' | 'text/html' | 'description') => editorRef.value?.getContent(type) ?? '',
+  getContent: (type: ContentType) => editorRef.value?.getContent(type) ?? '',
   focusToStart: (offset = 0) => editorRef.value?.focusToStart(offset),
   reset,
 })

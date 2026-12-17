@@ -13,9 +13,11 @@ export interface UploadConfig {
   uploadVideo?: (params: UploadParams) => Promise<UploadResult>
 }
 
+export type ContentType = 'lake' | 'html' | 'markdown' | 'description'
+
 export interface YuqueEditorRef {
   setContent: (content: string, type?: 'text/html' | 'text/lake') => void
-  getContent: (type: 'lake' | 'text/html' | 'description') => string
+  getContent: (type: ContentType) => string
   appendContent: (html: string, breakLine?: boolean) => void
   focusToStart: (offset?: number) => void
   insertBreakLine: () => void

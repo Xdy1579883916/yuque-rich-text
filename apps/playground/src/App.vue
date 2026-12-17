@@ -38,7 +38,7 @@ function inspectEditor() {
 }
 
 function readEditorHtml() {
-  instanceHtml.value = demo.value?.getContent('text/html') ?? ''
+  instanceHtml.value = demo.value?.getContent('html') ?? ''
 }
 </script>
 

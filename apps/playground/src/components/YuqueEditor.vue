@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { createYuqueRichText, sanitizeRichTextHtml } from '@dy-kit/yuque-rich-text'
-import type { LakeEditorInstance, YuqueRichTextConfig, YuqueRichTextController } from '@dy-kit/yuque-rich-text'
+import type { ContentType, LakeEditorInstance, YuqueRichTextConfig, YuqueRichTextController } from '@dy-kit/yuque-rich-text'
 
 const props = withDefaults(defineProps<{
   modelValue: string
@@ -39,7 +39,7 @@ function mount() {
     },
     onChange(lake) {
       if (!instance) return
-      const html = (props.sanitizeHtml ?? sanitizeRichTextHtml)(instance.getContent('text/html'))
+      const html = (props.sanitizeHtml ?? sanitizeRichTextHtml)(instance.getContent('html'))
       lastEmittedHtml = html
       emit('update:modelValue', html)
       emit('change', { html, lake })
@@ -64,7 +64,7 @@ defineExpose({
   setValue: (value: string, format: 'lake' | 'html' = 'html') => instance?.setValue(value, format),
   setContent: (value: string, type: 'text/html' | 'text/lake' = 'text/html') => instance?.setContent(value, type),
   appendContent: (value: string, breakLine = false) => instance?.appendContent(value, breakLine),
-  getContent: (type: 'lake' | 'text/html' | 'description') => instance?.getContent(type) ?? '',
+  getContent: (type: ContentType) => instance?.getContent(type) ?? '',
   wordCount: () => instance?.wordCount() ?? 0,
   isEmpty: () => instance?.isEmpty() ?? true,
   focusToStart: (offset = 0) => instance?.focusToStart(offset),

@@ -85,6 +85,22 @@ export function mountLakeEditor(iframe: HTMLIFrameElement, options: LakeOptions)
   let imageResizeObserver: MutationObserver | null = null;
   let imageResizeTimer: ReturnType<typeof setTimeout> | null = null;
 
+  function getContent(type: string): string {
+    if (!editor) return "";
+    switch (type) {
+      case "lake":
+        return editor.getDocument("text/lake", { includeMeta: true });
+      case "markdown":
+      case "text/markdown":
+        return editor.getDocument("text/markdown", { includeMeta: true });
+      case "html":
+      case "text/html":
+        return editor.getDocument("text/html");
+      default:
+        return editor.queryCommandValue("getSummary", "text/plain");
+    }
+  }
+
   const getScrollProgress = () => {
     if (!scrollElement) return 0;
     const maxScrollTop = scrollElement.scrollHeight - scrollElement.clientHeight;
@@ -170,7 +186,7 @@ export function mountLakeEditor(iframe: HTMLIFrameElement, options: LakeOptions)
       let lastNotifiedLake = "";
       const notifyChange = (force = false) => {
         if (!contentReady || !editor) return;
-        const lake = editor.getDocument("text/lake", { includeMeta: true });
+        const lake = getContent("lake");
         if (!force && lake === lastNotifiedLake) return;
         lastNotifiedLake = lake;
         options.onChange(lake);
@@ -219,11 +235,7 @@ export function mountLakeEditor(iframe: HTMLIFrameElement, options: LakeOptions)
             editor.execCommand("focus", "end");
           }
         },
-        getContent(type) {
-          if (!editor) return "";
-          if (type === "lake") return editor.getDocument("text/lake", { includeMeta: true });
-          return editor.getDocument(type === "text/html" ? "text/html" : "description");
-        },
+        getContent,
         appendContent(html, breakLine = false) {
           if (!editor || options.isview) return;
           if (breakLine) editor.execCommand("breakLine");
@@ -256,7 +268,7 @@ export function mountLakeEditor(iframe: HTMLIFrameElement, options: LakeOptions)
         },
       };
       contentReady = true;
-      lastNotifiedLake = editor.getDocument("text/lake", { includeMeta: true });
+      lastNotifiedLake = getContent("lake");
       options.onReady(instance);
     } catch (error) {
       if (!disposed) options.onError(error instanceof Error ? error : new Error(String(error)));
