@@ -117,12 +117,12 @@ export const lakeEditorFrameHtml = (urls: LakeResourceConfig = {}) => frameHtml(
     height: 100%; min-height: 0;
   }
   .ne-layout-mode-fixed .ne-editor-wrap { padding: 16px 16px 0; }
-  .ne-layout-mode-fixed .ne-engine, .ne-layout-mode-adapt .ne-engine { min-height: calc(100vh - 10px); padding: 16px 24px 0; }
+  .ne-layout-mode-fixed .ne-engine, .ne-layout-mode-adapt .ne-engine { min-height: calc(100cqh - 1px); padding: 16px 24px 0; }
   .ne-layout-mode-fixed .ne-editor-wrap-content,
   .ne-layout-mode-adapt .ne-editor-wrap-content,
   .ne-layout-mode-fixed .ne-editor-outer-wrap-box,
   .ne-layout-mode-adapt .ne-editor-outer-wrap-box { min-width: 317px; }
-  .ne-editor-wrap { overscroll-behavior: contain; }
+  .ne-editor-wrap { container-type: size; overscroll-behavior: contain; }
 `, urls,
 )
 

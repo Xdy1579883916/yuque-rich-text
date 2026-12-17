@@ -165,6 +165,7 @@ export function mountLakeEditor(iframe: HTMLIFrameElement, options: LakeOptions)
           (() => Promise.reject(new Error("请配置 upload.uploadVideo"))),
       };
       editor = create(document.getElementById("root"), {
+        typography: "classic",
         scrollNode: () => document.querySelector(".ne-editor-wrap"),
         image,
         video,
