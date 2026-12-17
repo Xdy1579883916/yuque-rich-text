@@ -4,12 +4,12 @@
 [![npm downloads][npm-downloads-src]][npm-downloads-href]
 [![License][license-src]][license-href]
 
-语雀 Lake 富文本核心库，提供与前端技术栈无关的浏览器 API。项目使用 pnpm workspace：`packages/lib` 是唯一对外发布的包，`apps/playground` 使用 Vue 接入核心包，用于编辑、预览、同步滚动及配置演练。
+语雀 Lake 富文本核心库，提供与前端技术栈无关的浏览器 API。项目使用 pnpm workspace：`packages/lib` 是唯一对外发布的包，`apps/playground` 使用 Vue 和 React 接入核心包，用于编辑、预览、同步滚动及配置演练。
 
 | 目录 | 用途 |
 | --- | --- |
 | `packages/lib` | 富文本核心包 `@dy-kit/yuque-rich-text` |
-| `apps/playground` | Vue 接入示例与配置演练 |
+| `apps/playground` | Vue、React 接入示例与配置演练 |
 
 ## 开发
 
@@ -20,13 +20,13 @@ pnpm install
 pnpm dev
 ```
 
-Playground 默认打开 <http://127.0.0.1:5173>，通过 Vue 接入核心包，提供三个演练标签页：
+打开 <http://127.0.0.1:5173>，在顶部切换 Vue 和 React。两种实现共用正文、配置和输出格式。切换框架会重新挂载编辑器，光标位置和撤销记录会重置。
 
-- “编辑与预览”：编辑正文、实时预览和双向同步滚动。
-- “配置调试”：预加载插入菜单分组并在控制台打印原始 `config.groups`，菜单项显示运行时中文名称及 API 名称；工具栏初始顺序从 Lake 运行时读取，可点选添加、搜索并用 dnd-kit/sortable 拖动排序，也可配置自托管的脚本与样式地址。应用配置时保留正文。
-- “完整 Vue 接入”：演练外部响应式数据回填、实例命令、字数读取和本地 base64 图片上传，并提供可复制的 Vue 封装组件及正式上传、保存接入示例。
+- **编辑与预览** 支持双向同步滚动，可实时查看和复制 HTML、Markdown、Lake 或纯文本摘要。窄屏下可切换编辑和输出视图。
+- **配置调试** 可按分组、中文名或 API 名搜索插入菜单，筛选隐藏项，分别调整普通文本、表格和代码块的工具栏，也可设置资源地址。“配置代码”显示可复制的草稿。“恢复默认”会重置草稿，点击“应用配置”后生效。
+- **接入示例** 支持回填 HTML、调用编辑器实例和本地 Base64 图片上传。可以复制当前框架的组件与调用示例，实际上传和保存需接入项目接口。
 
-三个标签页的内容分别放在 `apps/playground/src/demos/` 下，正文和已应用配置由父组件的 Vue 响应式数据共享。可复用封装位于 [`apps/playground/src/components/YuqueEditor.vue`](apps/playground/src/components/YuqueEditor.vue)，只依赖 Vue 与核心包，支持 `v-model`、配置、只读模式和实例方法。Vue 依赖仅用于 Playground，核心包不依赖 Vue。
+[Vue 组件](apps/playground/src/components/YuqueEditor.vue) 通过 `v-model` 同步 HTML。[React 组件](apps/playground/src/components/YuqueEditor.tsx) 使用 `value` 和 `onChange`，通过 `onReady` 获取编辑器实例。React 示例应保持 `config` 引用稳定，避免每次输入都重建编辑器。两个组件均可独立使用，核心包不依赖 Vue 或 React。
 
 ```bash
 pnpm test       # 核心包测试
