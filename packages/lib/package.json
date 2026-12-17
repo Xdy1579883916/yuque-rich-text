@@ -1,6 +1,6 @@
 {
   "name": "@dy-kit/yuque-rich-text",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "📝 语雀 Lake 富文本编辑与预览接入库，支持原生 JavaScript、菜单和工具栏定制及资源自托管。",
   "homepage": "https://github.com/Xdy1579883916/yuque-rich-text#readme",
   "bugs": {
