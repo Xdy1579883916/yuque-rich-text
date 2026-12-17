@@ -1,0 +1,23 @@
+import { useState } from 'react'
+import { toImageFile, type YuqueRichTextConfig } from '@dy-kit/yuque-rich-text'
+import YuqueEditor from './YuqueEditor'
+
+const config: YuqueRichTextConfig = {
+  upload: {
+    async uploadImage({ data }) {
+      const body = new FormData()
+      body.append('file', toImageFile(data))
+      const response = await fetch('/api/uploads', { method: 'POST', body })
+      if (!response.ok) throw new Error('上传失败')
+      return response.json() // { url, size, filename }
+    },
+  },
+}
+
+export default function App() {
+  const [html, setHtml] = useState('<p>初始内容</p>')
+  function save() {
+    // 将 html 提交给应用的保存接口
+  }
+  return <YuqueEditor value={html} onChange={setHtml} config={config} onSave={save} />
+}
