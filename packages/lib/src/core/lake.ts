@@ -180,12 +180,22 @@ export function mountLakeEditor(iframe: HTMLIFrameElement, options: LakeOptions)
         const root = document.getElementById("root");
         if (root) {
           imageResizeObserver = new MutationObserver((mutations) => {
-            if (!mutations.some(({ target }) => target.nodeType === 1 &&
-              (target as Element).matches("img.ne-image, .ne-image-box"))) return;
+            if (
+              !mutations.some(
+                ({ target }) =>
+                  target.nodeType === 1 &&
+                  (target as Element).matches("img.ne-image, .ne-image-box"),
+              )
+            )
+              return;
             if (imageResizeTimer) clearTimeout(imageResizeTimer);
             imageResizeTimer = setTimeout(() => notifyChange(true), 80);
           });
-          imageResizeObserver.observe(root, { attributes: true, attributeFilter: ["width", "height", "style"], subtree: true });
+          imageResizeObserver.observe(root, {
+            attributes: true,
+            attributeFilter: ["width", "height", "style"],
+            subtree: true,
+          });
         }
       }
       if (options.value)
