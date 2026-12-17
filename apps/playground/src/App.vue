@@ -19,7 +19,6 @@ const observedGroups = ref<Array<{ label: string; items: Array<{ name: string; l
 const runtimeError = ref('')
 const editorReady = ref(false)
 const inspection = ref('点击按钮读取右侧编辑器状态。')
-const instanceHtml = ref('')
 const configTab = ref<InstanceType<typeof ConfigTab> | null>(null)
 const demo = ref<InstanceType<typeof VueDemo> | null>(null)
 
@@ -35,10 +34,6 @@ function onToolbarDefaults(defaults: Record<ToolbarContext, string[]>) {
 
 function inspectEditor() {
   inspection.value = `字数：${demo.value?.wordCount() ?? 0}；内容${demo.value?.isEmpty() ? '为空' : '非空'}`
-}
-
-function readEditorHtml() {
-  instanceHtml.value = demo.value?.getContent('html') ?? ''
 }
 </script>
 
@@ -60,8 +55,8 @@ function readEditorHtml() {
       <ConfigTab ref="configTab" v-show="activeTab === 'config'"
         :toolbar-names="toolbarNames" :observed-groups="observedGroups"
         :runtime-error="runtimeError" :editor-ready="editorReady" @apply="applyConfig" />
-      <AdvancedTab v-show="activeTab === 'advanced'" :html="currentHtml" :inspection="inspection" :instance-html="instanceHtml"
-        @replace="currentHtml = $event" @append="demo?.appendContent($event)" @inspect="inspectEditor" @read-html="readEditorHtml" />
+      <AdvancedTab v-show="activeTab === 'advanced'" :html="currentHtml" :inspection="inspection" :get-content="editorReady ? demo?.getContent : undefined"
+        @replace="currentHtml = $event" @append="demo?.appendContent($event)" @inspect="inspectEditor" />
       <section class="demo-stage" aria-label="Vue 编辑器与预览">
         <VueDemo ref="demo" v-model="currentHtml" :editor-config="editorConfig" :inspect-menu="activeTab === 'config'" :advanced-mode="activeTab === 'advanced'"
           @toolbar-items="toolbarNames = $event; runtimeError = ''; editorReady = true"

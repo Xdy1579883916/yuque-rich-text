@@ -1,17 +1,32 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import type { ContentType, YuqueEditorRef } from '@dy-kit/yuque-rich-text'
 import wrapperSource from '../components/YuqueEditor.vue?raw'
 import usageSource from './advanced-usage.txt?raw'
 
-const props = defineProps<{ html: string; inspection: string; instanceHtml: string }>()
+const props = defineProps<{ html: string; inspection: string; getContent?: YuqueEditorRef['getContent'] }>()
 const emit = defineEmits<{
   replace: [html: string]
   append: [html: string]
   inspect: []
-  'read-html': []
 }>()
 const externalHtml = ref(props.html)
 const copyStatus = ref('')
+const formats: Record<ContentType, string> = { html: 'HTML', markdown: 'Markdown', lake: 'Lake', description: '摘要' }
+const result = ref<{ type: ContentType; value: string }>()
+const readError = ref('')
+
+function readContent(type: ContentType) {
+  if (!props.getContent) return
+  copyStatus.value = ''
+  readError.value = ''
+  try {
+    result.value = { type, value: props.getContent(type) }
+  } catch (error) {
+    result.value = undefined
+    readError.value = `读取${formats[type]}失败：${error instanceof Error ? error.message : String(error)}`
+  }
+}
 
 watch(() => props.html, (value) => {
   if (externalHtml.value === value) return
@@ -21,9 +36,9 @@ watch(() => props.html, (value) => {
 async function copy(value: string) {
   try {
     await navigator.clipboard.writeText(value)
-    copyStatus.value = '已复制代码'
+    copyStatus.value = '已复制'
   } catch {
-    copyStatus.value = '复制失败，请手动选择代码'
+    copyStatus.value = '复制失败，请手动选择内容'
   }
 }
 </script>
@@ -47,12 +62,20 @@ async function copy(value: string) {
           <button type="button" @click="emit('append', '<h2>通过实例插入的标题</h2>')">插入标题</button>
           <button type="button" @click="emit('append', '<p><strong>实例命令</strong>插入的段落。</p>')">插入段落</button>
           <button type="button" @click="emit('inspect')">读取字数与空状态</button>
-          <button type="button" @click="emit('read-html')">获取 HTML</button>
         </div>
         <p class="config-hint" role="status">{{ inspection }}</p>
-        <template v-if="instanceHtml">
-          <textarea :value="instanceHtml" aria-label="编辑器实例返回的 HTML" readonly spellcheck="false"></textarea>
-          <button type="button" @click="copy(instanceHtml)">复制 HTML</button>
+      </section>
+      <section class="config-section">
+        <strong>读取编辑器内容</strong>
+        <div class="advanced-actions">
+          <button v-for="(label, type) in formats" :key="type" type="button" :disabled="!getContent"
+            @click="readContent(type)">获取 {{ label }}</button>
+        </div>
+        <p v-if="readError" role="alert">{{ readError }}</p>
+        <template v-if="result">
+          <code>getContent('{{ result.type }}')</code>
+          <textarea :value="result.value" :aria-label="`编辑器返回的${formats[result.type]}`" placeholder="内容为空" readonly spellcheck="false"></textarea>
+          <button type="button" :disabled="!result.value" @click="copy(result.value)">复制 {{ formats[result.type] }}</button>
         </template>
       </section>
       <section class="config-section">
