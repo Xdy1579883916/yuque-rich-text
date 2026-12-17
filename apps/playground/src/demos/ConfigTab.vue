@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { DragDropProvider, type DragEndEvent } from '@dnd-kit/vue'
 import { isSortable } from '@dnd-kit/vue/sortable'
 import { defaultResourceUrls } from '@dy-kit/yuque-rich-text'
@@ -16,9 +16,9 @@ function entry(name: string): ToolbarEntry {
   return { id: `toolbar-${++nextToolbarId}`, name }
 }
 
-const defaultHiddenItems = 'file, localFile, video, audio'
+const defaultHiddenItems = ['file', 'localFile', 'video', 'audio']
 const runtimeToolbarDefaults: Record<ToolbarContext, string[]> = { default: [], table: [], codeblock: [] }
-let toolbarDefaultsLoaded = false
+const toolbarDefaultsLoaded = ref(false)
 const props = defineProps<{
   toolbarNames: string[]
   observedGroups: Array<{ label: string; items: MenuItem[] }>
@@ -26,9 +26,13 @@ const props = defineProps<{
   editorReady: boolean
 }>()
 const emit = defineEmits<{ apply: [config: DemoEditorConfig] }>()
-const customFilter = ref(false)
-const hiddenItems = ref(defaultHiddenItems)
-const customToolbar = ref(false)
+const sections = ['插入菜单', '工具栏', '资源地址', '配置代码']
+const section = ref(sections[0])
+const menuSearch = ref('')
+const hiddenOnly = ref(false)
+const hiddenItems = ref(new Set(defaultHiddenItems))
+const customFilter = computed(() => hiddenItems.value.size !== defaultHiddenItems.length ||
+  defaultHiddenItems.some(name => !hiddenItems.value.has(name)))
 const customResources = ref(false)
 const resourceUrls = reactive<LakeResourceUrls>({ ...defaultResourceUrls })
 const resourceFields: Array<{ key: keyof LakeResourceUrls; label: string }> = [
@@ -45,47 +49,39 @@ const toolbarEntries = reactive<Record<ToolbarContext, ToolbarEntry[]>>({
   table: [],
   codeblock: [],
 })
-const defaultItems = computed(() => toolbarEntries.default.map((item) => item.name).join(', '))
-const tableItems = computed(() => toolbarEntries.table.map((item) => item.name).join(', '))
-const codeblockItems = computed(() => toolbarEntries.codeblock.map((item) => item.name).join(', '))
-const toolbarNames = computed(() => props.toolbarNames)
+const defaultItems = computed(() => toolbarEntries.default.map(item => item.name))
+const tableItems = computed(() => toolbarEntries.table.map(item => item.name))
+const codeblockItems = computed(() => toolbarEntries.codeblock.map(item => item.name))
 const toolbarSearch = ref('')
 const toolbarTarget = ref<ToolbarContext>('default')
 const toolbarContexts = ['default', 'table', 'codeblock'] as const
+const customToolbar = computed(() => toolbarContexts.some(context => {
+  const defaults = runtimeToolbarDefaults[context]
+  const items = toolbarEntries[context]
+  return items.length !== defaults.length || items.some((item, index) => item.name !== defaults[index])
+}))
 interface MenuItem { name: string; label: string }
-const observedGroups = computed(() => props.observedGroups)
-const runtimeError = computed(() => props.runtimeError)
-const editorReady = computed(() => props.editorReady)
 const copyStatus = ref('')
-const draftSignature = computed(() => JSON.stringify([
-  customFilter.value, hiddenItems.value, customToolbar.value,
-  defaultItems.value, tableItems.value, codeblockItems.value,
-  customResources.value, customResources.value ? resourceUrls : null,
-]))
-const appliedSignature = ref('')
-const isDirty = computed(() => draftSignature.value !== appliedSignature.value)
-const filteredToolbarNames = computed(() => toolbarNames.value.filter((name) => {
+const filteredToolbarNames = computed(() => props.toolbarNames.filter((name) => {
   const query = toolbarSearch.value.trim().toLowerCase()
   return name.toLowerCase().includes(query) || toolbarLabel(name).toLowerCase().includes(query)
 }))
 const selectedToolbarEntries = computed(() => toolbarEntries[toolbarTarget.value])
 const selectedToolbarItems = computed(() => selectedToolbarEntries.value.map((item) => item.name))
-const observedMenuItems = computed(() => {
-  const items = new Map<string, MenuItem>()
-  for (const group of observedGroups.value) {
-    for (const item of group.items) items.set(item.name, item)
-  }
-  for (const name of names(defaultHiddenItems)) {
-    if (!items.has(name)) items.set(name, { name, label: name })
-  }
-  return [...items.values()]
+const menuGroups = computed(() => {
+  const query = menuSearch.value.trim().toLowerCase()
+  return props.observedGroups.map(group => ({
+    label: group.label,
+    items: group.items.filter(item =>
+      (!hiddenOnly.value || hiddenItems.value.has(item.name)) &&
+      [item.name, item.label, group.label].some(text => text.toLowerCase().includes(query))),
+  })).filter(group => group.items.length)
 })
-const hiddenNameSet = computed(() => new Set(names(hiddenItems.value)))
 const unknownToolbarNames = computed(() => {
-  if (!customToolbar.value || !toolbarNames.value.length) return []
-  const supported = new Set([...toolbarNames.value, '|'])
+  if (!customToolbar.value || !props.toolbarNames.length) return []
+  const supported = new Set([...props.toolbarNames, '|'])
   return [...new Set([
-    ...names(defaultItems.value), ...names(tableItems.value), ...names(codeblockItems.value),
+    ...defaultItems.value, ...tableItems.value, ...codeblockItems.value,
   ].filter((name) => !supported.has(name)))]
 })
 const validationError = computed(() => {
@@ -98,7 +94,7 @@ const validationError = computed(() => {
     }
   }
   if (!customToolbar.value) return ''
-  if (!toolbarNames.value.length) return '等待 Lake 运行时加载后才能校验工具栏按钮。'
+  if (!props.toolbarNames.length) return '等待 Lake 运行时加载后才能校验工具栏按钮。'
   if (unknownToolbarNames.value.length) return `未知工具栏按钮：${unknownToolbarNames.value.join('、')}`
   return ''
 })
@@ -106,8 +102,7 @@ const codeSample = computed(() => {
   const lines = ['createYuqueRichText(iframe, {']
   if (customFilter.value) {
     lines.push('  filterOption(config) {')
-    lines.push("    console.log('filterOption config.groups:', config.groups)")
-    lines.push(`    const hidden = new Set(${JSON.stringify(names(hiddenItems.value))})`)
+    lines.push(`    const hidden = new Set(${JSON.stringify([...hiddenItems.value].sort())})`)
     lines.push('    return {')
     lines.push('      ...config,')
     lines.push('      groups: config.groups')
@@ -118,9 +113,9 @@ const codeSample = computed(() => {
   }
   if (customToolbar.value) {
     lines.push('  toolbar: {')
-    lines.push(`    default: ${JSON.stringify(names(defaultItems.value))},`)
-    if (names(tableItems.value).length) lines.push(`    table: ${JSON.stringify(names(tableItems.value))},`)
-    if (names(codeblockItems.value).length) lines.push(`    codeblock: ${JSON.stringify(names(codeblockItems.value))},`)
+    lines.push(`    default: ${JSON.stringify(defaultItems.value)},`)
+    if (tableItems.value.length) lines.push(`    table: ${JSON.stringify(tableItems.value)},`)
+    if (codeblockItems.value.length) lines.push(`    codeblock: ${JSON.stringify(codeblockItems.value)},`)
     lines.push('  },')
   }
   if (customResources.value) {
@@ -132,15 +127,15 @@ const codeSample = computed(() => {
   return lines.join('\n')
 })
 
-function names(value: string): string[] {
-  return value.split(/[,，\n]/).map((item) => item.trim()).filter(Boolean)
-}
+const appliedCode = ref(codeSample.value)
+const isDirty = computed(() => codeSample.value !== appliedCode.value)
+watch(codeSample, () => { copyStatus.value = '' })
 
 function applyConfig() {
-  if (validationError.value) return
+  if (validationError.value || (!isDirty.value && !props.runtimeError)) return
   const config: DemoEditorConfig = {}
   if (customFilter.value) {
-    const hidden = new Set(names(hiddenItems.value))
+    const hidden = new Set(hiddenItems.value)
     config.filterOption = (menu) => ({
       ...menu,
       groups: menu.groups
@@ -152,28 +147,26 @@ function applyConfig() {
     })
   }
   if (customToolbar.value) {
-    const table = names(tableItems.value)
-    const codeblock = names(codeblockItems.value)
+    const table = tableItems.value
+    const codeblock = codeblockItems.value
     config.toolbar = {
-      default: names(defaultItems.value),
+      default: defaultItems.value,
       ...(table.length ? { table } : {}),
       ...(codeblock.length ? { codeblock } : {}),
     }
   }
   if (customResources.value) config.resources = { ...resourceUrls }
   emit('apply', config)
-  appliedSignature.value = draftSignature.value
+  appliedCode.value = codeSample.value
 }
 
 function appendToolbarItem(name: string) {
-  customToolbar.value = true
   const selected = selectedToolbarItems.value
   if (name !== '|' && selected.includes(name)) return
   selectedToolbarEntries.value.push(entry(name))
 }
 
 function removeToolbarItem(index: number) {
-  customToolbar.value = true
   selectedToolbarEntries.value.splice(index, 1)
 }
 
@@ -184,20 +177,18 @@ function onToolbarDragEnd(event: DragEndEvent) {
   const selected = selectedToolbarEntries.value
   const [moved] = selected.splice(initialIndex, 1)
   selected.splice(index, 0, moved)
-  customToolbar.value = true
 }
 
 function clearToolbarItems() {
-  customToolbar.value = true
   selectedToolbarEntries.value.splice(0)
 }
 
 function toggleHiddenItem(name: string) {
-  customFilter.value = true
-  const hidden = new Set(names(hiddenItems.value))
-  if (hidden.has(name)) hidden.delete(name)
-  else hidden.add(name)
-  hiddenItems.value = [...hidden].join(', ')
+  if (!hiddenItems.value.delete(name)) hiddenItems.value.add(name)
+}
+
+function resetToolbarContext() {
+  toolbarEntries[toolbarTarget.value] = runtimeToolbarDefaults[toolbarTarget.value].map(entry)
 }
 
 async function copyCode() {
@@ -210,115 +201,118 @@ async function copyCode() {
 }
 
 function restoreDefaults() {
-  customFilter.value = false
-  hiddenItems.value = defaultHiddenItems
-  customToolbar.value = false
+  hiddenItems.value = new Set(defaultHiddenItems)
   customResources.value = false
   Object.assign(resourceUrls, defaultResourceUrls)
   for (const context of toolbarContexts) toolbarEntries[context] = runtimeToolbarDefaults[context].map(entry)
-  applyConfig()
+  menuSearch.value = toolbarSearch.value = ''
+  hiddenOnly.value = false
 }
 
 function setToolbarDefaults(defaults: Record<ToolbarContext, string[]>) {
-  for (const context of toolbarContexts) runtimeToolbarDefaults[context] = defaults[context]
-  if (toolbarDefaultsLoaded) return
-  toolbarDefaultsLoaded = true
-  if (customToolbar.value) return
-  for (const context of toolbarContexts) toolbarEntries[context] = defaults[context].map(entry)
-  appliedSignature.value = draftSignature.value
+  if (toolbarDefaultsLoaded.value) return
+  for (const context of toolbarContexts) {
+    runtimeToolbarDefaults[context] = defaults[context]
+    toolbarEntries[context] = defaults[context].map(entry)
+  }
+  toolbarDefaultsLoaded.value = true
 }
 
 defineExpose({ setToolbarDefaults })
 </script>
 
 <template>
-  <section class="config-panel" aria-label="菜单与工具栏配置调试">
-        <div class="config-intro">
-          <h2>菜单与工具栏配置</h2>
-          <p>点选、排序、应用；右侧编辑器会使用新配置重新挂载。</p>
-        </div>
-        <form class="config-form" @submit.prevent="applyConfig">
-        <section class="config-section" aria-label="插入菜单过滤">
-          <div class="section-heading">
-            <label class="config-toggle"><input v-model="customFilter" type="checkbox" /> 自定义插入菜单过滤</label>
-            <span>点选菜单项切换隐藏状态，应用后打开编辑器的 + 查看结果。</span>
-          </div>
-          <div class="item-list">
-            <button
-              v-for="item in observedMenuItems" :key="item.name" type="button"
-              class="item-chip" :class="{ 'is-hidden': hiddenNameSet.has(item.name) }"
-              :aria-pressed="hiddenNameSet.has(item.name)" @click="toggleHiddenItem(item.name)"
-            >{{ item.label }} <code v-if="item.label !== item.name">{{ item.name }}</code> <span>{{ hiddenNameSet.has(item.name) ? '已隐藏' : '保留' }}</span></button>
-          </div>
-          <p class="config-hint">{{ observedGroups.length ? `已预加载 ${observedGroups.length} 个运行时菜单分组；原始 config.groups 已打印到控制台。` : '正在预加载插入菜单项…' }}</p>
-          <details v-if="observedGroups.length" class="inspector-details">
-            <summary>查看菜单分组与原始项名</summary>
-            <div v-for="group in observedGroups" :key="group.label" class="menu-group">
-              <strong>{{ group.label }}</strong><code>{{ group.items.map((item) => `${item.label} (${item.name})`).join('、') }}</code>
-            </div>
-          </details>
-        </section>
+  <form class="config-panel settings" aria-label="配置调试" @submit.prevent="applyConfig">
+    <div class="view-tabs" role="group" aria-label="配置类别">
+      <button v-for="name in sections" :key="name" type="button" :aria-pressed="section === name"
+        @click="section = name">{{ name }}</button>
+    </div>
 
-        <section class="config-section" aria-label="顶部工具栏">
-          <div class="section-heading">
-            <label class="config-toggle"><input v-model="customToolbar" type="checkbox" /> 自定义顶部工具栏</label>
-            <span>初始列表来自 Lake 默认配置；点选加入、拖动排序，应用后右侧生效。</span>
-          </div>
-          <div class="context-tabs" aria-label="工具栏选区">
-            <button v-for="context in toolbarContexts" :key="context" type="button"
-              :class="{ active: toolbarTarget === context }" :aria-pressed="toolbarTarget === context"
-              @click="toolbarTarget = context"
-            >{{ context === 'default' ? '普通文本' : context === 'table' ? '表格' : '代码块' }}</button>
-          </div>
-          <DragDropProvider @dragEnd="onToolbarDragEnd">
-            <div class="selected-items" role="list" aria-label="已选工具栏按钮，拖动手柄排序">
-              <span v-if="!selectedToolbarEntries.length" class="config-hint">{{ !toolbarDefaultsLoaded ? '正在读取运行时默认工具栏…' : toolbarTarget === 'default' ? '普通文本工具栏将不显示按钮' : '留空时沿用运行时默认工具栏' }}</span>
-              <SortableToolbarItem v-for="(item, index) in selectedToolbarEntries" :key="item.id"
-                :id="item.id" :index="index" :name="item.name" @remove="removeToolbarItem(index)" />
-            </div>
-          </DragDropProvider>
-          <p class="config-hint">此处展示完整按钮顺序；右侧空间不足时，Lake 会把部分按钮收进“…”菜单。</p>
-          <div class="palette-tools">
-            <input v-model="toolbarSearch" type="search" placeholder="搜索中文名称或 API 名称" aria-label="搜索工具栏按钮" />
-            <button type="button" @click="appendToolbarItem('|')">添加分隔线 |</button>
-            <button type="button" @click="clearToolbarItems">清空当前选区</button>
-          </div>
-          <div class="item-list palette-list">
-            <span v-if="!toolbarNames.length" class="config-hint">等待 Lake 运行时加载…</span>
-            <button v-for="name in filteredToolbarNames" :key="name" type="button" class="item-chip"
-              :disabled="selectedToolbarItems.includes(name)" @click="appendToolbarItem(name)"
-            >+ {{ toolbarLabel(name) }} <code>{{ name }}</code></button>
-          </div>
-          <p class="config-hint">当前运行时提供 {{ toolbarNames.length }} 个按钮名称；普通文本、表格、代码块可分别配置。</p>
-        </section>
-
-        <section class="config-section" aria-label="运行时资源地址">
-          <div class="section-heading">
-            <label class="config-toggle"><input v-model="customResources" type="checkbox" /> 自定义运行时资源地址</label>
-            <span>把下载后的脚本和样式部署到自己的站点，再填写对应地址。</span>
-          </div>
-          <div v-if="customResources" class="resource-fields">
-            <label v-for="field in resourceFields" :key="field.key">
-              <span>{{ field.label }} <code>{{ field.key }}</code></span>
-              <input v-model.trim="resourceUrls[field.key]" type="text" :aria-label="field.label + '地址'" spellcheck="false" />
+    <section v-show="section === '插入菜单'" class="settings-body" aria-label="插入菜单过滤">
+      <div class="settings-tools">
+        <input v-model="menuSearch" type="search" aria-label="搜索菜单项" placeholder="搜索菜单项或 API 名称" @keydown.enter.prevent />
+        <button type="button" :aria-pressed="hiddenOnly" @click="hiddenOnly = !hiddenOnly">仅看隐藏 ({{ hiddenItems.size }})</button>
+      </div>
+      <div class="settings-scroll">
+        <p class="config-hint">开启的项目会出现在编辑器的「＋」菜单中。</p>
+        <p v-if="!observedGroups.length" role="status">正在读取菜单…</p>
+        <p v-else-if="!menuGroups.length" role="status">{{ hiddenOnly && !hiddenItems.size ? '所有菜单项均已显示' : '未找到匹配的菜单项' }}</p>
+        <div v-for="group in menuGroups" :key="group.label" class="menu-group">
+          <h3>{{ group.label }}</h3>
+          <div class="menu-items">
+            <label v-for="item in group.items" :key="item.name" class="menu-option">
+              <span>{{ item.label }}<code>{{ item.name }}</code></span>
+              <input type="checkbox" role="switch" :checked="!hiddenItems.has(item.name)" @change="toggleHiddenItem(item.name)" />
             </label>
           </div>
-          <p class="config-hint">支持 https://example.com/file.js、/assets/file.js 和 ./assets/file.js；脚本加载顺序保持不变，编辑器与只读预览都会使用这些地址。</p>
-        </section>
-
-        <p v-if="validationError" class="config-error" role="alert">{{ validationError }}</p>
-        <p v-if="runtimeError" class="config-error" role="alert">运行时错误：{{ runtimeError }}</p>
-        <div class="config-actions">
-          <button type="submit" :disabled="!!validationError || !isDirty">应用配置</button>
-          <button type="button" @click="restoreDefaults">恢复默认</button>
-          <span>{{ isDirty ? '修改尚未应用' : runtimeError ? '配置应用失败' : editorReady ? '当前配置已生效' : '正在应用配置…' }}；重建编辑器时保留正文与预览。</span>
         </div>
-        <details class="inspector-details code-details">
-          <summary>查看并复制配置草稿代码</summary>
-          <button type="button" @click="copyCode">复制代码</button>
-          <span role="status">{{ copyStatus }}</span>
-          <pre>{{ codeSample }}</pre>
-        </details>
-        </form>
-  </section>
+      </div>
+    </section>
+
+    <section v-show="section === '工具栏'" class="settings-body" aria-label="顶部工具栏">
+      <div class="settings-tools" role="group" aria-label="工具栏选区">
+        <button v-for="context in toolbarContexts" :key="context" type="button" :aria-pressed="toolbarTarget === context"
+          @click="toolbarTarget = context">{{ context === 'default' ? '普通文本' : context === 'table' ? '表格' : '代码块' }}</button>
+      </div>
+      <div class="settings-scroll">
+        <div class="settings-tools">
+          <strong>已选 {{ selectedToolbarEntries.length }} 项</strong>
+          <button type="button" @click="resetToolbarContext">还原本组</button>
+          <button type="button" :disabled="!selectedToolbarEntries.length" @click="clearToolbarItems">清空本组</button>
+        </div>
+        <p class="config-hint">拖动手柄调整顺序，放不下的按钮会收进「…」菜单。</p>
+        <DragDropProvider @dragEnd="onToolbarDragEnd">
+          <div class="selected-items" role="list" aria-label="已选工具栏按钮，拖动手柄排序">
+            <span v-if="!selectedToolbarEntries.length" class="config-hint">{{ !toolbarDefaultsLoaded ? '正在读取默认工具栏…' : toolbarTarget === 'default' ? '普通文本工具栏将不显示按钮' : '留空时沿用默认工具栏' }}</span>
+            <SortableToolbarItem v-for="(item, index) in selectedToolbarEntries" :key="item.id"
+              :id="item.id" :index="index" :name="item.name" @remove="removeToolbarItem(index)" />
+          </div>
+        </DragDropProvider>
+        <div class="settings-tools">
+          <input v-model="toolbarSearch" type="search" placeholder="搜索工具栏按钮或 API 名称" aria-label="搜索工具栏按钮" @keydown.enter.prevent />
+          <button type="button" @click="appendToolbarItem('|')">＋ 分隔线</button>
+        </div>
+        <div class="palette-list">
+          <span v-if="!toolbarNames.length">等待编辑器加载…</span>
+          <span v-else-if="!filteredToolbarNames.length">未找到匹配的工具栏按钮</span>
+          <button v-for="name in filteredToolbarNames" :key="name" type="button"
+            :disabled="selectedToolbarItems.includes(name)" @click="appendToolbarItem(name)">
+            {{ selectedToolbarItems.includes(name) ? '✓' : '＋' }} {{ toolbarLabel(name) }} <code>{{ name }}</code>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section v-show="section === '资源地址'" class="settings-body" aria-label="运行时资源地址">
+      <label class="config-toggle"><input v-model="customResources" type="checkbox" /> 使用自托管资源</label>
+      <div class="settings-scroll">
+        <p class="config-hint">仅填写可信站点的 HTTP(S) 地址或站内路径。脚本将在编辑器和预览中执行。</p>
+        <div class="resource-fields">
+          <label v-for="field in resourceFields" :key="field.key">
+            <span>{{ field.label }} <code>{{ field.key }}</code></span>
+            <input v-if="customResources" v-model.trim="resourceUrls[field.key]" type="text" :aria-label="field.label + '地址'" spellcheck="false" />
+            <input v-else :value="defaultResourceUrls[field.key]" readonly :aria-label="field.label + '默认地址'" />
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <section v-show="section === '配置代码'" class="settings-body" aria-label="配置代码">
+      <div class="settings-tools">
+        <strong>{{ isDirty ? '配置草稿' : '当前配置' }}</strong>
+        <span role="status">{{ copyStatus }}</span>
+        <button type="button" @click="copyCode">复制代码</button>
+      </div>
+      <pre class="settings-scroll">{{ codeSample }}</pre>
+    </section>
+
+    <footer>
+      <p v-if="validationError || runtimeError" class="config-error" role="alert">{{ validationError || runtimeError }}</p>
+      <div class="settings-tools">
+        <span role="status" :class="{ dirty: isDirty }">{{ isDirty ? '尚未应用' : runtimeError ? '应用失败' : editorReady ? '已生效' : '加载中…' }}</span>
+        <button type="button" @click="restoreDefaults">恢复默认</button>
+        <button type="submit" :disabled="!!validationError || (!isDirty && !runtimeError)">{{ runtimeError && !isDirty ? '重试' : '应用配置' }}</button>
+      </div>
+    </footer>
+  </form>
 </template>

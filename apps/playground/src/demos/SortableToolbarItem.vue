@@ -18,7 +18,7 @@ const { isDragging, isDropTarget } = useSortable({
 <template>
   <div ref="element" class="selected-item" :class="{ dragging: isDragging, 'drop-target': isDropTarget }" role="listitem">
     <button ref="handle" type="button" class="drag-handle" :aria-label="`拖动${toolbarLabel(name)}排序`" title="拖动排序">⠿</button>
-    <span>{{ toolbarLabel(name) }}</span><code>{{ name }}</code>
+    <span :title="name">{{ toolbarLabel(name) }}</span>
     <button type="button" :aria-label="`移除${toolbarLabel(name)}`" @click="emit('remove')">×</button>
   </div>
 </template>
