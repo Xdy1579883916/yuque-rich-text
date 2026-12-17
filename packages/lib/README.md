@@ -49,7 +49,7 @@ const richText = createYuqueRichText(editorFrame, {
   onChange(lake) {
     latestLake = lake
     viewer?.setValue(lake, 'lake')
-    const html = sanitizeRichTextHtml(editor?.getContent('text/html') ?? '')
+    const html = sanitizeRichTextHtml(editor?.getContent('html') ?? '')
     console.log({ html, lake })
   },
   onScroll: scrollSync.onEditorScroll,
@@ -65,6 +65,8 @@ scrollSync.setEnabled(true)
 // richText.destroy()
 // preview.destroy()
 ```
+
+`getContent` 支持 `'lake'`、`'html'`、`'markdown'` 和 `'description'`。调用 `editor.getContent('markdown')` 可读取当前文档的 Markdown 字符串，底层会向 Lake 传入 `{ includeMeta: true }`。`editor.getContent('description')` 返回 Lake 从正文开头提取的纯文本摘要。
 
 `createScrollSync` 使用两侧的相对滚动进度同步位置，页面高度不同时也能对齐。可通过 `isEnabled()` 查询状态，`bindEditor(null)` 或 `bindViewer(null)` 解除实例绑定。编辑器实例还提供 `getContent`、`setContent`、`setValue`、`appendContent`、`isEmpty`、`wordCount`、`getScrollProgress` 和 `setScrollProgress` 等方法。
 
